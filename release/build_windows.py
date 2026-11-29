@@ -28,7 +28,13 @@ def main():
     subprocess.run([*args, 'jarvis.py'], cwd=ROOT, check=True)
     if not (target / 'Vanijen AI.exe').is_file():
         raise SystemExit('Expected executable was not produced.')
+    import certifi
+
     for file in target.rglob('*'):
+        # certifi ships a public HTTPS CA bundle, not a private key.
+        if (file.relative_to(target).as_posix() == '_internal/certifi/cacert.pem'
+                and file.is_file() and file.read_bytes() == Path(certifi.where()).read_bytes()):
+            continue
         if file.is_file() and (file.name.lower() in {'.env', 'google-desktop-client.json', 'widget.preference'}
                                or file.suffix.lower() in {'.mp4', '.sqlite3', '.pem', '.key'}):
             raise SystemExit(f'Unexpected private file type in package: {file.relative_to(target)}')
