@@ -2,3 +2,5 @@ sarvamai
 sounddevice
 
 opencv-python
+
+google-auth-oauthlib>=1.2.2,<2

@@ -3,6 +3,16 @@ from pathlib import Path
 import tkinter as tk
 from tkinter import ttk
 
+from app_paths import VAANI_CLIPS
+
+
+def find_local_clip(state):
+    names = {'idle': ('idle',), 'listening': ('listening',),
+             'thinking': ('thinking',), 'mock_gussa': ('mock_gussa', 'thinking')}
+    legacy = Path(__file__).resolve().parent / 'assets' / 'vaani'
+    return next((folder / (name + '.mp4') for folder in (VAANI_CLIPS, legacy)
+                 for name in names.get(state, ()) if (folder / (name + '.mp4')).is_file()), None)
+
 
 class Avatar(ttk.Label):
     def __init__(self, parent, portrait_height=320):
@@ -39,12 +49,15 @@ class Avatar(ttk.Label):
             return
         self.stop()
         self.state = state
+        asset = find_local_clip(state)
+        if asset is None:
+            self.show_vaani_portrait()
+            return
         try:
             import cv2
         except ImportError:
             self.show_vaani_portrait()
             return
-        asset = Path(__file__).resolve().parent / 'assets' / 'vaani' / (('thinking' if state == 'mock_gussa' else state) + '.mp4')
         cap = cv2.VideoCapture(str(asset))
         if not cap.isOpened():
             cap.release()
@@ -53,7 +66,10 @@ class Avatar(ttk.Label):
         self.cap = cap
         delay = max(15, round(1000 / (cap.get(cv2.CAP_PROP_FPS) or 25)))
 
+        displayed = False
+
         def frame():
+            nonlocal displayed
             self.timer = None
             ok, image = cap.read()
             if not ok:
@@ -63,12 +79,16 @@ class Avatar(ttk.Label):
                 if not ok:
                     cap.release()
                     self.cap = None
-                    return  # Hold the last reaction frame until the next app state.
-            height = self.portrait_height
-            width = round(height * 9 / 16)
+                    if not displayed:
+                        self.show_vaani_portrait()
+                    return  # Hold the last valid frame until the next app state.
+            source_height, source_width = image.shape[:2]
+            scale = self.portrait_height / max(source_height, source_width)
+            width, height = max(1, round(source_width * scale)), max(1, round(source_height * scale))
             image = cv2.resize(image, (width, height), interpolation=cv2.INTER_AREA)
             rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
             self.image = tk.PhotoImage(data=f'P6\n{width} {height}\n255\n'.encode() + rgb.tobytes(), format='PPM')
             self.configure(image=self.image, text='')
+            displayed = True
             self.timer = self.after(delay, frame)
         frame()

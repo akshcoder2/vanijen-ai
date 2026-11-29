@@ -13,3 +13,9 @@ dist/
 *.spec
 
 assets/vaani/*.mp4
+
+google-desktop-client.json
+*.sqlite3
+*.sqlite3-*
+
+/private-media/
